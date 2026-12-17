@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="900" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#12100D" />
+      <stop offset="50%" stop-color="#080706" />
+      <stop offset="100%" stop-color="#15110C" />
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="42%" r="42%">
+      <stop offset="0%" stop-color="#E7C47D" stop-opacity="0.24" />
+      <stop offset="60%" stop-color="#C99A4A" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#080706" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="goldStroke" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F5E6C5" />
+      <stop offset="50%" stop-color="#C99A4A" />
+      <stop offset="100%" stop-color="#8A6427" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="900" fill="url(#bg)" />
+  <rect width="1200" height="900" fill="url(#halo)" />
+
+  <!-- Subtle architectural wall paneling -->
+  <rect x="64" y="64" width="1072" height="772" rx="16" stroke="url(#goldStroke)" stroke-opacity="0.28" stroke-width="1.5" />
+  <rect x="84" y="84" width="1032" height="732" rx="10" stroke="#C99A4A" stroke-opacity="0.14" stroke-width="1" />
+
+  <!-- Left & Right Arched Salon Mirrors -->
+  <path d="M230 620V310C230 227 297 160 380 160C463 160 530 227 530 310V620H230Z" fill="#0D0B09" stroke="url(#goldStroke)" stroke-width="3" stroke-opacity="0.7" />
+  <path d="M248 604V314C248 241 307 182 380 182C453 182 512 241 512 314V604" stroke="#E7C47D" stroke-width="1" stroke-opacity="0.3" />
+
+  <path d="M670 620V310C670 227 737 160 820 160C903 160 970 227 970 310V620H670Z" fill="#0D0B09" stroke="url(#goldStroke)" stroke-width="3" stroke-opacity="0.7" />
+  <path d="M688 604V314C688 241 747 182 820 182C893 182 952 241 952 314V604" stroke="#E7C47D" stroke-width="1" stroke-opacity="0.3" />
+
+  <!-- Console shelf & styling chairs silhouette -->
+  <line x1="180" y1="620" x2="1020" y2="620" stroke="url(#goldStroke)" stroke-width="2" stroke-opacity="0.65" />
+  <rect x="315" y="645" width="130" height="86" rx="22" fill="#16130F" stroke="#C99A4A" stroke-opacity="0.45" stroke-width="1.5" />
+  <line x1="380" y1="731" x2="380" y2="778" stroke="#C99A4A" stroke-opacity="0.6" stroke-width="3" />
+  <ellipse cx="380" cy="782" rx="46" ry="7" fill="#C99A4A" fill-opacity="0.35" />
+
+  <rect x="755" y="645" width="130" height="86" rx="22" fill="#16130F" stroke="#C99A4A" stroke-opacity="0.45" stroke-width="1.5" />
+  <line x1="820" y1="731" x2="820" y2="778" stroke="#C99A4A" stroke-opacity="0.6" stroke-width="3" />
+  <ellipse cx="820" cy="782" rx="46" ry="7" fill="#C99A4A" fill-opacity="0.35" />
+
+  <!-- Center Monogram Crest -->
+  <circle cx="600" cy="400" r="62" fill="#0B0907" stroke="url(#goldStroke)" stroke-width="2" />
+  <circle cx="600" cy="400" r="52" stroke="#C99A4A" stroke-opacity="0.3" stroke-width="1" />
+  <text x="600" y="410" text-anchor="middle" fill="#E7C47D" font-family="Georgia, serif" font-size="30" letter-spacing="6">TMP</text>
+
+  <!-- Label -->
+  <text x="600" y="828" text-anchor="middle" fill="#B5AA98" font-family="sans-serif" font-size="14" letter-spacing="4">
+    SALON INTERIOR SHOWCASE • PHOTO PLACEHOLDER
+  </text>
+</svg>
