@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { Sparkles } from "lucide-react";
 import { PageLayout } from "../components/layout/PageLayout";
@@ -7,18 +7,33 @@ import { ServiceCard } from "../components/common/ServiceCard";
 import { PackageCard } from "../components/common/PackageCard";
 import { CouponCard } from "../components/common/CouponCard";
 import { CouponRedemptionForm } from "../components/common/CouponRedemptionForm";
+import { MensGroomingPackageCard } from "../components/common/MensGroomingPackageCard";
 import { AppointmentCTA } from "../components/common/AppointmentCTA";
 import { SERVICE_CATEGORIES, SERVICES } from "../data/services";
 import { SPECIAL_PACKAGES } from "../data/packages";
 import { COUPON_ITEMS, COUPON_TERMS } from "../data/coupons";
+import mensGroomingData from "../data/mensGroomingPackages.json";
 import { BUSINESS_INFO } from "../data/business";
 
 export function Services({ initialCategory = "all" }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
+  const tabsContainerRef = useRef(null);
+  const tabRefs = useRef({});
+  const scrollTimerRef = useRef(null);
+  const isProgrammaticScrollRef = useRef(false);
+
   const queryCategory = searchParams.get("category");
   const activeCategory = queryCategory || initialCategory || "all";
+
+  // Duplicate fix: SERVICE_CATEGORIES already includes mens-grooming
+  const allCategories = SERVICE_CATEGORIES;
+
+  const categoryTabs = useMemo(
+    () => [{ id: "all", shortLabel: "All Categories" }, ...allCategories],
+    [allCategories],
+  );
 
   const handleCategoryChange = (categoryId) => {
     if (initialCategory !== "all" && categoryId !== initialCategory) {
@@ -29,23 +44,84 @@ export function Services({ initialCategory = "all" }) {
     }
 
     if (categoryId === "all") {
-      setSearchParams({});
+      setSearchParams({}, { replace: true });
     } else {
-      setSearchParams({ category: categoryId });
+      setSearchParams({ category: categoryId }, { replace: true });
     }
   };
 
+  const scrollTabIntoCenter = (categoryId) => {
+    const container = tabsContainerRef.current;
+    const tabEl = tabRefs.current[categoryId];
+    if (!container || !tabEl) return;
+
+    const targetLeft =
+      tabEl.offsetLeft - container.clientWidth / 2 + tabEl.clientWidth / 2;
+
+    isProgrammaticScrollRef.current = true;
+    container.scrollTo({
+      left: Math.max(0, targetLeft),
+      behavior: "smooth",
+    });
+
+    clearTimeout(scrollTimerRef.current);
+    scrollTimerRef.current = setTimeout(() => {
+      isProgrammaticScrollRef.current = false;
+    }, 450);
+  };
+
+  const handleCategorySelect = (categoryId) => {
+    if (categoryId !== activeCategory) {
+      handleCategoryChange(categoryId);
+    }
+    scrollTabIntoCenter(categoryId);
+  };
+
+  const handleTabsScroll = () => {
+    if (isProgrammaticScrollRef.current) return;
+
+    clearTimeout(scrollTimerRef.current);
+    scrollTimerRef.current = setTimeout(() => {
+      const container = tabsContainerRef.current;
+      if (!container) return;
+
+      const containerCenter = container.scrollLeft + container.clientWidth / 2;
+
+      let closestId = activeCategory;
+      let minDistance = Infinity;
+
+      for (const tab of categoryTabs) {
+        const el = tabRefs.current[tab.id];
+        if (!el) continue;
+        const elCenter = el.offsetLeft + el.clientWidth / 2;
+        const distance = Math.abs(containerCenter - elCenter);
+        if (distance < minDistance) {
+          minDistance = distance;
+          closestId = tab.id;
+        }
+      }
+
+      if (closestId !== activeCategory) {
+        handleCategoryChange(closestId);
+      }
+    }, 120);
+  };
+
+  useEffect(() => {
+    return () => clearTimeout(scrollTimerRef.current);
+  }, []);
+
   const visibleCategories = useMemo(() => {
     if (activeCategory === "all") {
-      return SERVICE_CATEGORIES;
+      return allCategories;
     }
-    return SERVICE_CATEGORIES.filter((cat) => cat.id === activeCategory);
-  }, [activeCategory]);
+    return allCategories.filter((cat) => cat.id === activeCategory);
+  }, [activeCategory, allCategories]);
 
   return (
     <PageLayout
       title={`Services & Packages | ${BUSINESS_INFO.name}`}
-      description="Explore category-wise skin facials, hair care, bridal makeup, waxing & body care, beauty coupons, and exclusive packages at The Makeover Palace in Narmadapuram.">
+      description="Explore category-wise skin facials, hair care, bridal makeup, waxing & body care, beauty coupons, men's grooming packages, and exclusive packages at The Makeover Palace in Narmadapuram.">
       {/* Page Hero */}
       <section className="relative border-b border-[#C99A4A]/25 bg-[#12100D] py-16 sm:py-20">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(201,154,74,0.12)_0%,transparent_65%)]" />
@@ -53,41 +129,43 @@ export function Services({ initialCategory = "all" }) {
           <SectionHeading
             eyebrow="Service Menu"
             title="Services & Signature Packages"
-            subtitle="Every category is thoughtfully curated so you can select individual salon rituals, redeem beauty coupons, or choose one of our all-inclusive beauty packages."
+            subtitle="Every category is thoughtfully curated so you can select individual salon rituals, redeem beauty coupons, or choose one of our all-inclusive beauty and grooming packages."
           />
 
-          {/* Category Filter Navigation */}
-          <div
-            className="mt-10 flex flex-wrap items-center justify-center gap-2.5"
-            role="tablist"
-            aria-label="Service Categories">
-            <button
-              type="button"
-              onClick={() => handleCategoryChange("all")}
-              className={`rounded-full px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] transition-all cursor-pointer ${
-                activeCategory === "all"
-                  ? "bg-gradient-to-r from-[#C99A4A] via-[#E7C47D] to-[#C99A4A] text-[#080706] shadow-[0_8px_24px_-8px_rgba(201,154,74,0.55)]"
-                  : "border border-[#C99A4A]/35 bg-[#080706] text-[#F5E6C5] hover:border-[#E7C47D]"
-              }`}>
-              All Categories
-            </button>
+          {/* Category Filter Navigation — Horizontal Swipe Slider */}
+          <div className="relative mt-10">
+            <div
+              ref={tabsContainerRef}
+              onScroll={handleTabsScroll}
+              className="flex flex-nowrap items-center gap-2.5 overflow-x-auto scroll-smooth snap-x snap-mandatory px-[35%] py-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:px-[30%]"
+              role="tablist"
+              aria-label="Service Categories">
+              {categoryTabs.map((category) => {
+                const isSelected = activeCategory === category.id;
+                return (
+                  <button
+                    key={category.id}
+                    ref={(el) => {
+                      tabRefs.current[category.id] = el;
+                    }}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => handleCategorySelect(category.id)}
+                    className={`shrink-0 snap-center whitespace-nowrap rounded-full px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] transition-all cursor-pointer ${
+                      isSelected
+                        ? "scale-105 bg-gradient-to-r from-[#C99A4A] via-[#E7C47D] to-[#C99A4A] text-[#080706] shadow-[0_8px_24px_-8px_rgba(201,154,74,0.55)]"
+                        : "border border-[#C99A4A]/35 bg-[#080706] text-[#F5E6C5] hover:border-[#E7C47D]"
+                    }`}>
+                    {category.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
 
-            {SERVICE_CATEGORIES.map((category) => {
-              const isSelected = activeCategory === category.id;
-              return (
-                <button
-                  key={category.id}
-                  type="button"
-                  onClick={() => handleCategoryChange(category.id)}
-                  className={`rounded-full px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] transition-all cursor-pointer ${
-                    isSelected
-                      ? "bg-gradient-to-r from-[#C99A4A] via-[#E7C47D] to-[#C99A4A] text-[#080706] shadow-[0_8px_24px_-8px_rgba(201,154,74,0.55)]"
-                      : "border border-[#C99A4A]/35 bg-[#080706] text-[#F5E6C5] hover:border-[#E7C47D]"
-                  }`}>
-                  {category.shortLabel}
-                </button>
-              );
-            })}
+            {/* Subtle edge fade hints */}
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-[#12100D] to-transparent" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#12100D] to-transparent" />
           </div>
         </div>
       </section>
@@ -98,6 +176,8 @@ export function Services({ initialCategory = "all" }) {
           {visibleCategories.map((category) => {
             const isPackagesCategory = category.id === "special-packages";
             const isCouponsCategory = category.id === "coupons";
+            const isMensGroomingCategory =
+              category.id === mensGroomingData.category.id;
             const categoryServices = SERVICES.filter(
               (service) => service.categoryId === category.id,
             );
@@ -150,6 +230,16 @@ export function Services({ initialCategory = "all" }) {
                         </ul>
                       </div>
                     </div>
+                  </div>
+                ) : isMensGroomingCategory ? (
+                  <div className="grid gap-8 lg:grid-cols-2">
+                    {mensGroomingData.packages.map((pkg) => (
+                      <MensGroomingPackageCard
+                        key={pkg.id}
+                        pkg={pkg}
+                        bookingPhone={mensGroomingData.contact.phone}
+                      />
+                    ))}
                   </div>
                 ) : (
                   <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

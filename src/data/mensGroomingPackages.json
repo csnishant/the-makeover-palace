@@ -1,0 +1,113 @@
+{
+  "category": {
+    "id": "mens-grooming",
+    "number": "07",
+    "name": "Men's Grooming Packages",
+    "shortLabel": "Men's Grooming",
+    "description": "Curated hair, beard, detan, massage, and skin care grooming packages at The Makeover Palace, Narmadapuram."
+  },
+  "contact": {
+    "phone": "6263616505",
+    "instagram": "The_makeover_palace_salon_",
+    "address": "Above Gordhan Bakery, Meenakshi Chowk, Narmadapuram"
+  },
+  "packages": [
+    {
+      "id": "mens-classic-999",
+      "tier": "Classic Package",
+      "tagline": "Essential Care, Every Time",
+      "price": 999,
+      "currency": "₹",
+      "priceLabel": "₹999 ONLY",
+      "image": "/images/grooming/classic-999.jpg",
+      "services": [
+        {
+          "name": "Hair Cut",
+          "description": "Precision cut for a sharp, clean look."
+        },
+        {
+          "name": "Beard Styling & Raga Detan",
+          "description": "Beard shaping with detan for fresh look."
+        },
+        {
+          "name": "Head Massage",
+          "description": "Relaxing massage to relieve stress & tension."
+        },
+        {
+          "name": "Normal Hair Spa",
+          "description": "Nourishing spa for healthy, soft & shiny hair."
+        }
+      ]
+    },
+    {
+      "id": "mens-premium-1499",
+      "tier": "Premium Package",
+      "tagline": "Exfoliate. Refresh. Rejuvenate.",
+      "price": 1499,
+      "currency": "₹",
+      "priceLabel": "₹1,499 ONLY",
+      "image": "/images/grooming/premium-1499.jpg",
+      "services": [
+        {
+          "name": "Hair Cut",
+          "description": "Precision cut for a sharp, clean look."
+        },
+        {
+          "name": "O3 Detan",
+          "description": "Detan treatment to remove tan and refresh your skin."
+        },
+        {
+          "name": "Beard Styling",
+          "description": "Beard shaping & styling for a defined look."
+        },
+        {
+          "name": "Head Massage",
+          "description": "Relaxing massage to relieve stress & tension."
+        },
+        {
+          "name": "Face Cleanup",
+          "description": "Deep cleansing for clear, healthy & glowing skin."
+        }
+      ]
+    },
+    {
+      "id": "mens-luxury-groom-3999",
+      "tier": "Luxury Groom Package",
+      "tagline": "The Ultimate Grooming Experience",
+      "price": 3999,
+      "currency": "₹",
+      "priceLabel": "₹3,999 ONLY",
+      "image": "/images/grooming/luxury-groom-3999.jpg",
+      "services": [
+        {
+          "name": "Hair Cut & Styling",
+          "description": "Expert cut & premium styling for a sharp, confident look."
+        },
+        {
+          "name": "O3 Detan",
+          "description": "Advanced detan therapy to remove tan & revive your glow."
+        },
+        {
+          "name": "Beard Styling",
+          "description": "Precision beard shaping & styling to define your look."
+        },
+        {
+          "name": "Head Massage",
+          "description": "Relaxing massage to reduce stress, improve blood circulation."
+        },
+        {
+          "name": "Premium Korean Facial",
+          "description": "Deep cleansing & nourishment for healthy, radiant skin."
+        },
+        {
+          "name": "Hair Spa",
+          "description": "Nourishing hair spa for stronger, smoother & shinier hair."
+        },
+        {
+          "name": "Hair Color",
+          "description": "Premium quality hair color for a stylish, natural finish."
+        }
+      ]
+    }
+  ]
+}
