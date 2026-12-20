@@ -8,9 +8,12 @@ import { PackageCard } from "../components/common/PackageCard";
 import { CouponCard } from "../components/common/CouponCard";
 import { CouponRedemptionForm } from "../components/common/CouponRedemptionForm";
 import { MensGroomingPackageCard } from "../components/common/MensGroomingPackageCard";
+import { BridalCollectionCard } from "../components/common/BridalCollectionCard";
 import { AppointmentCTA } from "../components/common/AppointmentCTA";
 import { SERVICE_CATEGORIES, SERVICES } from "../data/services";
 import { SPECIAL_PACKAGES } from "../data/packages";
+import { LADIES_PACKAGES } from "../data/ladiesPackages";
+import { BRIDAL_MAKEUP_COLLECTIONS } from "../data/bridalMakeupPackages";
 import { COUPON_ITEMS, COUPON_TERMS } from "../data/coupons";
 import mensGroomingData from "../data/mensGroomingPackages.json";
 import { BUSINESS_INFO } from "../data/business";
@@ -27,7 +30,6 @@ export function Services({ initialCategory = "all" }) {
   const queryCategory = searchParams.get("category");
   const activeCategory = queryCategory || initialCategory || "all";
 
-  // Duplicate fix: SERVICE_CATEGORIES already includes mens-grooming
   const allCategories = SERVICE_CATEGORIES;
 
   const categoryTabs = useMemo(
@@ -121,7 +123,7 @@ export function Services({ initialCategory = "all" }) {
   return (
     <PageLayout
       title={`Services & Packages | ${BUSINESS_INFO.name}`}
-      description="Explore category-wise skin facials, hair care, bridal makeup, waxing & body care, beauty coupons, men's grooming packages, and exclusive packages at The Makeover Palace in Narmadapuram.">
+      description="Explore category-wise skin facials, hair care, bridal makeup, waxing & body care, beauty coupons, ladies & girls packages, men's grooming packages, and exclusive packages at The Makeover Palace in Narmadapuram.">
       {/* Page Hero */}
       <section className="relative border-b border-[#C99A4A]/25 bg-[#12100D] py-16 sm:py-20">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(201,154,74,0.12)_0%,transparent_65%)]" />
@@ -176,6 +178,10 @@ export function Services({ initialCategory = "all" }) {
           {visibleCategories.map((category) => {
             const isPackagesCategory = category.id === "special-packages";
             const isCouponsCategory = category.id === "coupons";
+            const isLadiesPackagesCategory =
+              category.id === "ladies-girls-packages";
+            const isBridalMakeupCategory =
+              category.id === "bridal-occasion-makeup";
             const isMensGroomingCategory =
               category.id === mensGroomingData.category.id;
             const categoryServices = SERVICES.filter(
@@ -230,6 +236,21 @@ export function Services({ initialCategory = "all" }) {
                         </ul>
                       </div>
                     </div>
+                  </div>
+                ) : isBridalMakeupCategory ? (
+                  <div className="grid gap-8 lg:grid-cols-2">
+                    {BRIDAL_MAKEUP_COLLECTIONS.map((collection) => (
+                      <BridalCollectionCard
+                        key={collection.id}
+                        collection={collection}
+                      />
+                    ))}
+                  </div>
+                ) : isLadiesPackagesCategory ? (
+                  <div className="grid gap-8 lg:grid-cols-2">
+                    {LADIES_PACKAGES.map((pkg) => (
+                      <PackageCard key={pkg.id} pkg={pkg} />
+                    ))}
                   </div>
                 ) : isMensGroomingCategory ? (
                   <div className="grid gap-8 lg:grid-cols-2">

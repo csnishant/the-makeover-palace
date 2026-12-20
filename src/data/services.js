@@ -11,8 +11,8 @@ export const SERVICE_CATEGORIES = [
   {
     id: "special-packages",
     number: "01",
-    name: "Special Packages",
-    shortLabel: "Special Packages",
+    name: "Pre-bridal packages",
+    shortLabel: "Pre-bridal Packages",
     description:
       "Exclusive multi-service value bundles curated for brides-to-be and everyday luxury pampering.",
   },
@@ -31,6 +31,23 @@ export const SERVICE_CATEGORIES = [
     shortLabel: "Men's Grooming",
     description:
       "Curated hair, beard, detan, massage, and skin care grooming packages at The Makeover Palace, Narmadapuram.",
+  },
+  {
+    id: "ladies-girls-packages",
+    number: "04",
+    name: "Ladies & Girls Packages",
+    shortLabel: "Ladies & Girls",
+    description:
+      "Curated skin, waxing, hair, and glow care packages for ladies and girls at The Makeover Palace, Narmadapuram.",
+  },
+
+  {
+    id: "bridal-occasion-makeup",
+    number: "05",
+    name: "Bridal & Occasion Makeup",
+    shortLabel: "Bridal & Makeup",
+    description:
+      "Haldi Carnival, Engagement, Sangeet, and Bridal makeup collections with hair styling, draping, lashes, lenses, and look consultation at The Makeover Palace, Narmadapuram.",
   },
 ];
 
