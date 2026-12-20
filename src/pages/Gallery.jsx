@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
   X,
   ChevronLeft,
@@ -7,6 +7,8 @@ import {
   ExternalLink,
   Play,
   Images,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { PageLayout } from "../components/layout/PageLayout";
 import { SectionHeading } from "../components/common/SectionHeading";
@@ -15,6 +17,7 @@ import { GALLERY_ITEMS } from "../data/gallery";
 import { BUSINESS_INFO } from "../data/business";
 
 const IG_FEED_URL = import.meta.env.VITE_IG_FEED_URL;
+const INITIAL_VISIBLE_COUNT = 2;
 
 function resolveMediaImage(media) {
   if (!media) return null;
@@ -111,20 +114,103 @@ function normalizeFallbackItems(items) {
     .filter(Boolean);
 }
 
-function InstagramEmbedBox({ permalink }) {
+function CardLoadingOverlay({ label = "Loading Instagram Post..." }) {
   return (
-    <div className="overflow-hidden rounded-xl bg-white p-1">
-      <blockquote
-        className="instagram-media"
-        data-instgrm-permalink={permalink}
-        data-instgrm-version="14"
-        style={{
-          width: "100%",
-          minWidth: "100%",
-          margin: 0,
-          border: 0,
-        }}
-      />
+    <div className="flex min-h-[380px] w-full flex-col items-center justify-center gap-3 rounded-xl bg-gradient-to-br from-[#1A1612] via-[#221B14] to-[#12100D] px-4 py-12">
+      <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#C99A4A]/30 border-t-[#E7C47D]" />
+      <span className="text-center text-[11px] font-medium uppercase tracking-[0.2em] text-[#E7C47D]">
+        {label}
+      </span>
+    </div>
+  );
+}
+
+function InstagramEmbedBox({ permalink, isReady, onReady }) {
+  const wrapperRef = useRef(null);
+
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el || isReady) return undefined;
+
+    let done = false;
+    let resizeObserver;
+
+    const finish = () => {
+      if (done) return;
+      done = true;
+      onReady?.();
+    };
+
+    const attachIframeWatchers = () => {
+      const iframe = el.querySelector("iframe");
+      if (!iframe) return false;
+
+      const handleIframeReady = () => {
+        if (iframe.getBoundingClientRect().height > 120) {
+          finish();
+        }
+      };
+
+      iframe.addEventListener("load", handleIframeReady);
+
+      if (typeof ResizeObserver !== "undefined") {
+        resizeObserver = new ResizeObserver(() => handleIframeReady());
+        resizeObserver.observe(iframe);
+      }
+
+      handleIframeReady();
+      return true;
+    };
+
+    if (!attachIframeWatchers()) {
+      const domObserver = new MutationObserver(() => {
+        if (attachIframeWatchers()) {
+          domObserver.disconnect();
+        }
+      });
+      domObserver.observe(el, { childList: true, subtree: true });
+
+      const fallbackTimer = setTimeout(finish, 9000);
+      return () => {
+        domObserver.disconnect();
+        resizeObserver?.disconnect();
+        clearTimeout(fallbackTimer);
+      };
+    }
+
+    const fallbackTimer = setTimeout(finish, 9000);
+    return () => {
+      resizeObserver?.disconnect();
+      clearTimeout(fallbackTimer);
+    };
+  }, [permalink, isReady, onReady]);
+
+  return (
+    <div
+      ref={wrapperRef}
+      className="relative min-h-[380px] overflow-hidden rounded-xl bg-[#12100D]">
+      {!isReady && (
+        <div className="absolute inset-0 z-10">
+          <CardLoadingOverlay label="Loading Instagram Post..." />
+        </div>
+      )}
+
+      <div
+        className={`overflow-hidden rounded-xl bg-white p-1 transition-opacity duration-500 ${
+          isReady ? "opacity-100" : "h-[380px] opacity-0"
+        }`}>
+        <blockquote
+          className="instagram-media"
+          data-instgrm-permalink={permalink}
+          data-instgrm-version="14"
+          style={{
+            width: "100%",
+            minWidth: "100%",
+            margin: 0,
+            border: 0,
+          }}
+        />
+      </div>
     </div>
   );
 }
@@ -136,9 +222,20 @@ export function Gallery() {
   );
   const [items, setItems] = useState(fallbackItems);
   const [loading, setLoading] = useState(Boolean(IG_FEED_URL));
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_COUNT);
+  const [loadedIds, setLoadedIds] = useState({});
+  const [embedReadyIds, setEmbedReadyIds] = useState({});
   const [failedIds, setFailedIds] = useState({});
   const [activeIndex, setActiveIndex] = useState(null);
   const [slideIndex, setSlideIndex] = useState(0);
+  const [lightboxLoaded, setLightboxLoaded] = useState(false);
+
+  const visibleItems = useMemo(
+    () => items.slice(0, visibleCount),
+    [items, visibleCount],
+  );
+  const hasMore = visibleCount < items.length;
+  const remainingCount = Math.max(0, items.length - visibleCount);
 
   useEffect(() => {
     if (!IG_FEED_URL) return undefined;
@@ -154,6 +251,8 @@ export function Gallery() {
         const normalized = normalizeInstagramPosts(data);
         if (normalized.length > 0) {
           setItems(normalized);
+          setLoadedIds({});
+          setEmbedReadyIds({});
           setFailedIds({});
         }
       } catch (err) {
@@ -170,8 +269,8 @@ export function Gallery() {
   }, [fallbackItems]);
 
   const hasEmbedFallback = useMemo(
-    () => items.some((item) => failedIds[item.id] && item.permalink),
-    [items, failedIds],
+    () => visibleItems.some((item) => failedIds[item.id] && item.permalink),
+    [visibleItems, failedIds],
   );
 
   useEffect(() => {
@@ -188,15 +287,17 @@ export function Gallery() {
     );
 
     if (existing) {
-      processEmbeds();
-    } else {
-      const script = document.createElement("script");
-      script.src = "https://www.instagram.com/embed.js";
-      script.async = true;
-      script.onload = processEmbeds;
-      document.body.appendChild(script);
+      const timer = setTimeout(processEmbeds, 50);
+      return () => clearTimeout(timer);
     }
-  }, [hasEmbedFallback, failedIds]);
+
+    const script = document.createElement("script");
+    script.src = "https://www.instagram.com/embed.js";
+    script.async = true;
+    script.onload = processEmbeds;
+    document.body.appendChild(script);
+    return undefined;
+  }, [hasEmbedFallback, failedIds, visibleCount, activeIndex]);
 
   const activeItem =
     activeIndex !== null && items[activeIndex] ? items[activeIndex] : null;
@@ -206,30 +307,35 @@ export function Gallery() {
   const activeFailed = activeItem ? Boolean(failedIds[activeItem.id]) : false;
 
   const openLightbox = (idx) => {
+    const target = items[idx];
     setActiveIndex(idx);
     setSlideIndex(0);
+    setLightboxLoaded(
+      Boolean(target && loadedIds[target.id] && !failedIds[target.id]),
+    );
   };
 
   const closeLightbox = () => {
     setActiveIndex(null);
     setSlideIndex(0);
+    setLightboxLoaded(false);
   };
 
-  const goToNextPost = () => {
+  const goToNextPost = useCallback(() => {
     if (items.length === 0) return;
-    setActiveIndex((prev) =>
-      prev === null ? null : (prev + 1) % items.length,
-    );
+    setActiveIndex((prev) => (prev === null ? 0 : (prev + 1) % items.length));
     setSlideIndex(0);
-  };
+    setLightboxLoaded(false);
+  }, [items.length]);
 
-  const goToPrevPost = () => {
+  const goToPrevPost = useCallback(() => {
     if (items.length === 0) return;
     setActiveIndex((prev) =>
-      prev === null ? null : (prev - 1 + items.length) % items.length,
+      prev === null ? 0 : (prev - 1 + items.length) % items.length,
     );
     setSlideIndex(0);
-  };
+    setLightboxLoaded(false);
+  }, [items.length]);
 
   useEffect(() => {
     if (activeIndex === null) return undefined;
@@ -239,12 +345,14 @@ export function Gallery() {
         closeLightbox();
       } else if (event.key === "ArrowRight") {
         if (activeImages.length > 1 && slideIndex < activeImages.length - 1) {
+          setLightboxLoaded(false);
           setSlideIndex((prev) => prev + 1);
         } else {
           goToNextPost();
         }
       } else if (event.key === "ArrowLeft") {
         if (activeImages.length > 1 && slideIndex > 0) {
+          setLightboxLoaded(false);
           setSlideIndex((prev) => prev - 1);
         } else {
           goToPrevPost();
@@ -254,18 +362,36 @@ export function Gallery() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeIndex, activeImages.length, slideIndex, items.length]);
+  }, [
+    activeIndex,
+    activeImages.length,
+    slideIndex,
+    goToNextPost,
+    goToPrevPost,
+  ]);
 
-  const markImageFailed = (id) => {
+  const markImageLoaded = useCallback((id) => {
+    setLoadedIds((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+  }, []);
+
+  const markEmbedReady = useCallback(
+    (id) => {
+      setEmbedReadyIds((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+      markImageLoaded(id);
+    },
+    [markImageLoaded],
+  );
+
+  const markImageFailed = useCallback((id) => {
     setFailedIds((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
-  };
+  }, []);
 
   return (
     <PageLayout
       title={`Bridal Gallery | ${BUSINESS_INFO.name}`}
       description="Explore bridal makeup looks, hair styling, and multi-photo transformations fetched from Instagram at The Makeover Palace.">
       {/* Header */}
-      <section className="relative border-b border-[#C99A4A]/25 bg-[#12100D] py-16 sm:py-20">
+      <section className="relative border-b border-[#C99A4A]/25 bg-[#12100D] py-14 sm:py-20">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(201,154,74,0.12)_0%,transparent_65%)]" />
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <SectionHeading
@@ -276,104 +402,143 @@ export function Gallery() {
         </div>
       </section>
 
-      {/* Masonry Grid */}
-      <section className="bg-[#080706] py-16 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      {/* Responsive Grid: 1 col on mobile, 2 cols on sm+ */}
+      <section className="bg-[#080706] py-12 sm:py-20">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           {loading ? (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, i) => (
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              {Array.from({ length: INITIAL_VISIBLE_COUNT }).map((_, i) => (
                 <div
                   key={i}
-                  className="aspect-[3/4] animate-pulse rounded-2xl border border-[#C99A4A]/20 bg-[#12100D]"
-                />
+                  className="relative aspect-[3/4] overflow-hidden rounded-2xl border border-[#C99A4A]/25 bg-[#12100D]">
+                  <CardLoadingOverlay label="Fetching Instagram Feed..." />
+                </div>
               ))}
             </div>
           ) : (
-            <div className="columns-1 gap-6 space-y-6 sm:columns-2 lg:columns-3">
-              {items.map((item, idx) => {
-                const hasMultiple = item.images.length > 1;
-                const isFailed = Boolean(failedIds[item.id]);
-                const showEmbed =
-                  (isFailed || item.images.length === 0) && item.permalink;
+            <>
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                {visibleItems.map((item, idx) => {
+                  const hasMultiple = item.images.length > 1;
+                  const isLoaded = Boolean(loadedIds[item.id]);
+                  const isEmbedReady = Boolean(embedReadyIds[item.id]);
+                  const isFailed = Boolean(failedIds[item.id]);
+                  const showEmbed =
+                    (isFailed || item.images.length === 0) && item.permalink;
 
-                return (
-                  <figure
-                    key={item.id}
-                    className="card-luxury group relative break-inside-avoid overflow-hidden rounded-2xl border border-[#C99A4A]/25 bg-[#12100D]">
-                    {showEmbed ? (
-                      <div className="p-2">
-                        <InstagramEmbedBox permalink={item.permalink} />
-                        <div className="mt-2 flex items-center justify-between px-2 pb-1">
-                          <h3 className="font-serif text-base font-semibold text-[#F7F3EB]">
-                            {item.title}
-                          </h3>
-                          <a
-                            href={item.permalink}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-xs text-[#E7C47D] hover:underline">
-                            Instagram
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        </div>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => openLightbox(idx)}
-                        className="relative block w-full cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E7C47D]"
-                        aria-label={`Preview ${item.title}`}>
-                        <div className="relative overflow-hidden bg-[#12100D]">
-                          <img
-                            src={item.images[0]}
-                            alt={item.title}
-                            loading="lazy"
-                            onError={() => markImageFailed(item.id)}
-                            className={`w-full object-cover object-top transition-transform duration-700 group-hover:scale-105 ${
-                              item.aspect === "square"
-                                ? "aspect-square"
-                                : item.aspect === "landscape"
-                                  ? "aspect-[4/3]"
-                                  : "aspect-[3/4]"
-                            }`}
+                  return (
+                    <figure
+                      key={item.id}
+                      className="card-luxury group relative overflow-hidden rounded-2xl border border-[#C99A4A]/25 bg-[#12100D]">
+                      {showEmbed ? (
+                        <div className="p-2">
+                          <InstagramEmbedBox
+                            permalink={item.permalink}
+                            isReady={isEmbedReady}
+                            onReady={() => markEmbedReady(item.id)}
                           />
-                          <div className="absolute inset-0 bg-gradient-to-t from-[#080706]/90 via-[#080706]/15 to-transparent opacity-85 transition-opacity group-hover:opacity-95" />
-
-                          <div className="absolute left-4 top-4 flex items-center gap-2">
-                            {item.mediaType === "VIDEO" && (
-                              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E7C47D]/60 bg-[#080706]/80 text-[#E7C47D]">
-                                <Play className="h-3.5 w-3.5 fill-current" />
-                              </span>
-                            )}
-                            {hasMultiple && (
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E7C47D]/60 bg-[#080706]/85 px-2.5 py-1 text-[10px] font-semibold text-[#E7C47D] backdrop-blur-sm">
-                                <Images className="h-3 w-3" />
-                                {item.images.length}
-                              </span>
-                            )}
-                          </div>
-
-                          <span className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-[#C99A4A]/45 bg-[#080706]/75 text-[#E7C47D] opacity-0 backdrop-blur-sm transition-all duration-300 group-hover:opacity-100">
-                            <Expand className="h-4 w-4" />
-                          </span>
-
-                          <figcaption className="absolute inset-x-5 bottom-4">
-                            <h3 className="font-serif text-xl font-semibold text-[#F7F3EB]">
+                          <div className="mt-2 flex items-center justify-between px-2 pb-1">
+                            <h3 className="font-serif text-base font-semibold text-[#F7F3EB]">
                               {item.title}
                             </h3>
-                            {item.caption && (
-                              <p className="mt-1 line-clamp-2 text-xs text-[#B5AA98]">
-                                {item.caption}
-                              </p>
-                            )}
-                          </figcaption>
+                            <a
+                              href={item.permalink}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-xs text-[#E7C47D] hover:underline">
+                              Instagram
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          </div>
                         </div>
-                      </button>
-                    )}
-                  </figure>
-                );
-              })}
-            </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openLightbox(idx)}
+                          className="relative block w-full cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E7C47D]"
+                          aria-label={`Preview ${item.title}`}>
+                          <div className="relative aspect-[3/4] overflow-hidden bg-[#12100D]">
+                            {!isLoaded && (
+                              <div className="absolute inset-0 z-10">
+                                <CardLoadingOverlay label="Loading Look..." />
+                              </div>
+                            )}
+
+                            <img
+                              src={item.images[0]}
+                              alt={item.title}
+                              loading="lazy"
+                              onLoad={() => markImageLoaded(item.id)}
+                              onError={() => markImageFailed(item.id)}
+                              className={`h-full w-full object-cover object-top transition-all duration-700 group-hover:scale-105 ${
+                                isLoaded ? "opacity-100" : "opacity-0"
+                              }`}
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-[#080706]/90 via-[#080706]/15 to-transparent opacity-85 transition-opacity group-hover:opacity-95" />
+
+                            <div className="absolute left-4 top-4 flex items-center gap-2">
+                              {item.mediaType === "VIDEO" && (
+                                <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E7C47D]/60 bg-[#080706]/80 text-[#E7C47D]">
+                                  <Play className="h-3.5 w-3.5 fill-current" />
+                                </span>
+                              )}
+                              {hasMultiple && (
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E7C47D]/60 bg-[#080706]/85 px-2.5 py-1 text-[10px] font-semibold text-[#E7C47D] backdrop-blur-sm">
+                                  <Images className="h-3 w-3" />
+                                  {item.images.length}
+                                </span>
+                              )}
+                            </div>
+
+                            <span className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-[#C99A4A]/45 bg-[#080706]/75 text-[#E7C47D] opacity-0 backdrop-blur-sm transition-all duration-300 group-hover:opacity-100">
+                              <Expand className="h-4 w-4" />
+                            </span>
+
+                            <figcaption className="absolute inset-x-5 bottom-4">
+                              <h3 className="font-serif text-xl font-semibold text-[#F7F3EB]">
+                                {item.title}
+                              </h3>
+                              {item.caption && (
+                                <p className="mt-1 line-clamp-2 text-xs text-[#B5AA98]">
+                                  {item.caption}
+                                </p>
+                              )}
+                            </figcaption>
+                          </div>
+                        </button>
+                      )}
+                    </figure>
+                  );
+                })}
+              </div>
+
+              {/* View More / Show Less Controls */}
+              {items.length > INITIAL_VISIBLE_COUNT && (
+                <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                  {hasMore ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setVisibleCount((prev) =>
+                          Math.min(prev + INITIAL_VISIBLE_COUNT, items.length),
+                        )
+                      }
+                      className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#C99A4A] via-[#E7C47D] to-[#C99A4A] px-7 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#080706] shadow-[0_8px_24px_-8px_rgba(201,154,74,0.55)] transition hover:opacity-95 cursor-pointer">
+                      <ChevronDown className="h-4 w-4" />
+                      View More ({remainingCount} left)
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setVisibleCount(INITIAL_VISIBLE_COUNT)}
+                      className="inline-flex items-center gap-2 rounded-full border border-[#C99A4A]/50 bg-[#12100D] px-7 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#E7C47D] transition hover:border-[#E7C47D] cursor-pointer">
+                      <ChevronUp className="h-4 w-4" />
+                      Show Less
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
       </section>
@@ -381,7 +546,7 @@ export function Gallery() {
       {/* Lightbox Preview Modal */}
       {activeItem && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#080706]/95 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#080706]/95 p-3 sm:p-4 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
           aria-label={activeItem.title}
@@ -392,7 +557,7 @@ export function Gallery() {
             <button
               type="button"
               onClick={closeLightbox}
-              className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-[#C99A4A]/50 bg-[#080706]/85 text-[#F5E6C5] transition-colors hover:border-[#E7C47D] hover:text-[#E7C47D] cursor-pointer"
+              className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-[#C99A4A]/50 bg-[#080706]/85 text-[#F5E6C5] transition-colors hover:border-[#E7C47D] hover:text-[#E7C47D] cursor-pointer"
               aria-label="Close lightbox">
               <X className="h-5 w-5" />
             </button>
@@ -402,41 +567,61 @@ export function Gallery() {
                 <button
                   type="button"
                   onClick={goToPrevPost}
-                  className="absolute left-4 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#C99A4A]/50 bg-[#080706]/85 text-[#F5E6C5] transition-colors hover:border-[#E7C47D] cursor-pointer"
+                  className="absolute left-3 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#C99A4A]/50 bg-[#080706]/85 text-[#F5E6C5] transition-colors hover:border-[#E7C47D] cursor-pointer"
                   aria-label="Previous post">
                   <ChevronLeft className="h-5 w-5" />
                 </button>
                 <button
                   type="button"
                   onClick={goToNextPost}
-                  className="absolute right-4 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#C99A4A]/50 bg-[#080706]/85 text-[#F5E6C5] transition-colors hover:border-[#E7C47D] cursor-pointer"
+                  className="absolute right-3 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#C99A4A]/50 bg-[#080706]/85 text-[#F5E6C5] transition-colors hover:border-[#E7C47D] cursor-pointer"
                   aria-label="Next post">
                   <ChevronRight className="h-5 w-5" />
                 </button>
               </>
             )}
 
-            <div className="relative max-h-[72vh] overflow-hidden bg-[#080706]">
+            <div className="relative flex min-h-[320px] max-h-[72vh] items-center justify-center overflow-hidden bg-[#080706]">
               {activeFailed && activeItem.permalink ? (
-                <div className="mx-auto max-w-md p-4">
-                  <InstagramEmbedBox permalink={activeItem.permalink} />
+                <div className="mx-auto w-full max-w-md p-4">
+                  <InstagramEmbedBox
+                    permalink={activeItem.permalink}
+                    isReady={Boolean(embedReadyIds[activeItem.id])}
+                    onReady={() => markEmbedReady(activeItem.id)}
+                  />
                 </div>
               ) : (
-                <img
-                  src={currentImage}
-                  alt={`${activeItem.title} (${slideIndex + 1} of ${activeImages.length})`}
-                  onError={() => markImageFailed(activeItem.id)}
-                  className="mx-auto max-h-[72vh] w-full object-contain"
-                />
+                <>
+                  {!lightboxLoaded && (
+                    <div className="absolute inset-0 z-10">
+                      <CardLoadingOverlay label="Loading Image..." />
+                    </div>
+                  )}
+                  <img
+                    src={currentImage}
+                    alt={`${activeItem.title} (${slideIndex + 1} of ${activeImages.length})`}
+                    onLoad={() => setLightboxLoaded(true)}
+                    onError={() => {
+                      markImageFailed(activeItem.id);
+                      setLightboxLoaded(true);
+                    }}
+                    className={`mx-auto max-h-[72vh] w-full object-contain transition-opacity duration-300 ${
+                      lightboxLoaded ? "opacity-100" : "opacity-0"
+                    }`}
+                  />
+                </>
               )}
 
               {!activeFailed && activeImages.length > 1 && (
-                <div className="absolute inset-x-0 bottom-3 flex items-center justify-center gap-2">
+                <div className="absolute inset-x-0 bottom-3 z-20 flex items-center justify-center gap-2">
                   {activeImages.map((_, i) => (
                     <button
                       key={i}
                       type="button"
-                      onClick={() => setSlideIndex(i)}
+                      onClick={() => {
+                        setLightboxLoaded(false);
+                        setSlideIndex(i);
+                      }}
                       aria-label={`View photo ${i + 1}`}
                       className={`h-2.5 rounded-full transition-all cursor-pointer ${
                         i === slideIndex
@@ -449,10 +634,10 @@ export function Gallery() {
               )}
             </div>
 
-            <div className="flex flex-col gap-3 border-t border-[#C99A4A]/25 px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+            <div className="flex flex-col gap-3 border-t border-[#C99A4A]/25 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-5">
               <div>
                 <div className="flex items-center gap-3">
-                  <h3 className="font-serif text-2xl font-semibold text-[#F7F3EB]">
+                  <h3 className="font-serif text-xl font-semibold text-[#F7F3EB] sm:text-2xl">
                     {activeItem.title}
                   </h3>
                   {activeImages.length > 1 && (
