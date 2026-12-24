@@ -140,37 +140,37 @@ export function Contact() {
               </ul>
 
               {/* Quick Action Buttons */}
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row lg:flex-col">
+              <div className="mt-8 flex flex-col gap-3">
                 <Button
                   href={getUrl()}
                   variant="primary"
                   size="md"
                   icon={MessageCircle}
                   iconPosition="left"
-                  className="w-full"
+                  className="w-full whitespace-nowrap"
                 >
                   Chat on WhatsApp
                 </Button>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Button
                     href={`tel:${BUSINESS_INFO.phone}`}
                     target="_self"
                     rel={undefined}
                     variant="secondary"
-                    size="md"
+                    size="sm"
                     icon={Phone}
                     iconPosition="left"
-                    className="w-full"
+                    className="w-full whitespace-nowrap py-3"
                   >
                     Call Now
                   </Button>
                   <Button
                     href={BUSINESS_INFO.googleMapsUrl}
                     variant="secondary"
-                    size="md"
+                    size="sm"
                     icon={MapPin}
                     iconPosition="left"
-                    className="w-full"
+                    className="w-full whitespace-nowrap py-3"
                   >
                     Directions
                   </Button>
